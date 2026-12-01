@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.2...v2.0.3) - 2026-12-01
+
+### Documentation
+
+- Link tech badges to their homepages ([a309e0f](https://github.com/wielorzeczownik/ahe-ics/commit/a309e0fc9215440983d72dd7a1cfa514619b82e3))
+- Move logo above title and tidy badges ([4709e21](https://github.com/wielorzeczownik/ahe-ics/commit/4709e210030583a9f0697a2f396ae833b050eb3c))
+
+### CI/CD
+
+- Update davidanson/markdownlint-cli2-action action to v25.1.0 (#275) ([7b0be47](https://github.com/wielorzeczownik/ahe-ics/commit/7b0be473c1b42998c62da2712832ce6988a182a9))
+- Update taiki-e/install-action action to v2.90.8 (#274) ([e7d7d11](https://github.com/wielorzeczownik/ahe-ics/commit/e7d7d11b41373b53afbeb1ffb1c154c4a791b9b7))
+
+### Dependencies
+
+- Lock file maintenance (#276) ([b39002d](https://github.com/wielorzeczownik/ahe-ics/commit/b39002d69f9343e495f4fec4206f8d7d8aae363b))
+- Update debian:trixie-slim docker digest to 8aa5a7b (#272) ([92b0d07](https://github.com/wielorzeczownik/ahe-ics/commit/92b0d0747704a610c3b15d83cc324395b1ab8168))
+- Update rust:1.100-trixie docker digest to e840680 (#271) ([d9aa207](https://github.com/wielorzeczownik/ahe-ics/commit/d9aa2071671a52fa0edbb831b5cdeb94a21383db))
+
 ## [2.0.2](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.1...v2.0.2) - 2026-11-23
 
 ### Documentation
