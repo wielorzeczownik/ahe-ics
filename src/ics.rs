@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use anyhow::Result;
-use chrono::Duration;
+use chrono::{Duration, NaiveDateTime};
 use icalendar::{Alarm, Calendar, Component, Event, EventLike, EventStatus, Property, Trigger};
 use sha2::{Digest, Sha256};
 
@@ -60,29 +60,22 @@ pub fn render_calendar(
   calendar.timezone(CALENDAR_TZ);
 
   for item in items {
-    let uid = format!(
-      "ahe-{calendar_id}-{}@wpsapi.ahe.lodz.pl",
-      item.schedule_item_id
-    );
     let summary = build_summary(item);
-    let location = build_location(item, texts);
-    let description = build_description(item, texts);
-
-    let mut event = Event::new();
-    event
-      .uid(&uid)
-      .summary(&summary)
-      .location(&location)
-      .description(&description)
-      .starts(item.starts_at)
-      .ends(item.ends_at)
-      .status(EventStatus::Confirmed)
-      .append_property(Property::new("TRANSP", "OPAQUE"))
-      .append_property(Property::new("URL", WPS_PLAN_URL))
-      .alarm(Alarm::display(
-        &summary,
-        Trigger::before_start(Duration::minutes(CLASS_REMINDER_MINUTES)),
-      ));
+    let mut event = base_event(
+      &format!(
+        "ahe-{calendar_id}-{}@wpsapi.ahe.lodz.pl",
+        item.schedule_item_id
+      ),
+      &summary,
+      &build_location(item, texts),
+      &build_description(item, texts),
+      (item.starts_at, item.ends_at),
+      WPS_PLAN_URL,
+    );
+    event.alarm(Alarm::display(
+      &summary,
+      Trigger::before_start(Duration::minutes(CLASS_REMINDER_MINUTES)),
+    ));
 
     let category = item.class_type.trim();
     if !category.is_empty() {
@@ -101,37 +94,22 @@ pub fn render_calendar(
   }
 
   for exam in exams {
-    let uid = format!(
-      "ahe-{calendar_id}-exam-{}-{}@wpsapi.ahe.lodz.pl",
-      exam.published_data_id,
-      exam.starts.and_utc().timestamp()
-    );
+    let (label, color) = exam_kind(exam, texts);
     let summary = build_exam_summary(exam, texts);
-    let location = build_exam_location(exam, texts);
-    let description = build_exam_description(exam, texts);
-    let category = if exam.is_retake {
-      texts.label_exam_retake
-    } else {
-      texts.label_exam
-    };
-    let color = if exam.is_retake {
-      EXAM_RETAKE_COLOR
-    } else {
-      EXAM_COLOR
-    };
-
-    let mut event = Event::new();
+    let mut event = base_event(
+      &format!(
+        "ahe-{calendar_id}-exam-{}-{}@wpsapi.ahe.lodz.pl",
+        exam.published_data_id,
+        exam.starts.and_utc().timestamp()
+      ),
+      &summary,
+      &build_exam_location(exam, texts),
+      &build_exam_description(exam, texts),
+      (exam.starts, exam.ends),
+      WPS_EXAM_URL,
+    );
     event
-      .uid(&uid)
-      .summary(&summary)
-      .location(&location)
-      .description(&description)
-      .starts(exam.starts)
-      .ends(exam.ends)
-      .status(EventStatus::Confirmed)
-      .append_property(Property::new("TRANSP", "OPAQUE"))
-      .append_property(Property::new("URL", WPS_EXAM_URL))
-      .append_property(Property::new("CATEGORIES", category))
+      .append_property(Property::new("CATEGORIES", label))
       .append_property(Property::new("COLOR", color))
       .alarm(Alarm::display(
         &summary,
@@ -146,6 +124,38 @@ pub fn render_calendar(
   }
 
   Ok(calendar.to_string())
+}
+
+/// Properties every event carries, classes and exams alike.
+fn base_event(
+  uid: &str,
+  summary: &str,
+  location: &str,
+  description: &str,
+  (starts, ends): (NaiveDateTime, NaiveDateTime),
+  url: &str,
+) -> Event {
+  let mut event = Event::new();
+  event
+    .uid(uid)
+    .summary(summary)
+    .location(location)
+    .description(description)
+    .starts(starts)
+    .ends(ends)
+    .status(EventStatus::Confirmed)
+    .append_property(Property::new("TRANSP", "OPAQUE"))
+    .append_property(Property::new("URL", url));
+  event
+}
+
+/// Category label and colour, which both depend on whether the exam is a resit.
+fn exam_kind(exam: &ExamEvent, texts: &IcsTexts) -> (&'static str, &'static str) {
+  if exam.is_retake {
+    (texts.label_exam_retake, EXAM_RETAKE_COLOR)
+  } else {
+    (texts.label_exam, EXAM_COLOR)
+  }
 }
 
 fn build_summary(item: &PlanItem) -> String {
@@ -208,11 +218,7 @@ fn build_exam_summary(item: &ExamEvent, texts: &IcsTexts) -> String {
   } else {
     item.subject.trim().to_string()
   };
-  let label = if item.is_retake {
-    texts.label_exam_retake
-  } else {
-    texts.label_exam
-  };
+  let (label, _) = exam_kind(item, texts);
   format!("{label}: {subject}")
 }
 
@@ -486,6 +492,12 @@ mod tests {
 
     assert!(polish.contains("Plan AHE"));
     assert!(english.contains("AHE Schedule"));
+  }
+
+  #[test]
+  fn calendar_id_keeps_its_published_value() {
+    // Changing this changes every event UID in subscribers' calendars
+    assert_eq!(calendar_id(b"digest", 4242), "47ce210ea157871b");
   }
 
   #[test]

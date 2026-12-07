@@ -2,7 +2,7 @@ mod ics;
 mod student;
 mod token;
 
-pub use ics::{IcsCache, IcsCacheKey};
+pub use ics::{IcsCache, IcsCacheKey, new_ics_cache};
 pub use student::{StudentContext, StudentContextCache};
 pub use token::{TokenCache, TokenCacheEntry};
 

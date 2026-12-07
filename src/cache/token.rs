@@ -28,6 +28,7 @@ impl fmt::Debug for TokenCacheEntry {
 }
 
 /// Per-user WPS access token cache, keyed by the full credential pair
+#[derive(Clone)]
 pub struct TokenCache {
   inner: Cache<CredentialKey, TokenCacheEntry>,
 }

@@ -2,23 +2,14 @@ use std::fmt;
 
 use anyhow::{Context, Result};
 
-use super::ServerSettings;
-use super::parse;
-use super::types::{CalendarLanguage, CalendarToken};
+use super::{CalendarSettings, ServerSettings};
 
 /// Dedicated configuration
 #[derive(Clone)]
 pub struct Config {
   pub username: String,
   pub password: String,
-  pub bind_addr: String,
-  pub calendar_past_days: i64,
-  pub calendar_future_days: i64,
-  pub calendar_token: Option<CalendarToken>,
-  pub calendar_lang: CalendarLanguage,
-  pub exams_enabled: bool,
-  pub json_enabled: bool,
-  pub real_ip_header: Option<String>,
+  pub settings: CalendarSettings,
 }
 
 impl fmt::Debug for Config {
@@ -27,14 +18,7 @@ impl fmt::Debug for Config {
       .debug_struct("Config")
       .field("username", &self.username)
       .field("password", &"<redacted>")
-      .field("bind_addr", &self.bind_addr)
-      .field("calendar_past_days", &self.calendar_past_days)
-      .field("calendar_future_days", &self.calendar_future_days)
-      .field("calendar_token", &self.calendar_token)
-      .field("calendar_lang", &self.calendar_lang)
-      .field("exams_enabled", &self.exams_enabled)
-      .field("json_enabled", &self.json_enabled)
-      .field("real_ip_header", &self.real_ip_header)
+      .field("settings", &self.settings)
       .finish()
   }
 }
@@ -52,58 +36,40 @@ impl Config {
     Ok(Self {
       username,
       password,
-      bind_addr: parse::bind_addr(),
-      calendar_past_days: parse::calendar_past_days()?,
-      calendar_future_days: parse::calendar_future_days()?,
-      calendar_token: parse::calendar_token()?,
-      calendar_lang: parse::calendar_lang()?,
-      exams_enabled: parse::exams_enabled()?,
-      json_enabled: parse::json_enabled()?,
-      real_ip_header: parse::real_ip_header()?,
+      settings: CalendarSettings::from_env()?,
     })
   }
 }
 
 impl ServerSettings for Config {
-  fn calendar_past_days(&self) -> i64 {
-    self.calendar_past_days
+  fn settings(&self) -> &CalendarSettings {
+    &self.settings
   }
-  fn calendar_future_days(&self) -> i64 {
-    self.calendar_future_days
-  }
-  fn calendar_token(&self) -> Option<&CalendarToken> {
-    self.calendar_token.as_ref()
-  }
-  fn calendar_lang(&self) -> CalendarLanguage {
-    self.calendar_lang
-  }
-  fn exams_enabled(&self) -> bool {
-    self.exams_enabled
-  }
-  fn json_enabled(&self) -> bool {
-    self.json_enabled
-  }
-  fn real_ip_header(&self) -> Option<&str> {
-    self.real_ip_header.as_deref()
+
+  fn credentials(&self, _link: Option<&str>) -> Option<(String, String)> {
+    Some((self.username.clone(), self.password.clone()))
   }
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::config::{CalendarLanguage, CalendarToken};
 
   fn sample() -> Config {
     Config {
       username: "jan.kowalski".to_string(),
       password: "super-tajne".to_string(),
-      bind_addr: "0.0.0.0:8080".to_string(),
-      calendar_past_days: 60,
-      calendar_future_days: 60,
-      calendar_token: Some(CalendarToken::Plain("kalendarz-token".to_string())),
-      calendar_lang: CalendarLanguage::Pl,
-      exams_enabled: true,
-      json_enabled: true,
-      real_ip_header: None,
+      settings: CalendarSettings {
+        bind_addr: "0.0.0.0:8080".to_string(),
+        calendar_past_days: 60,
+        calendar_future_days: 60,
+        calendar_token: Some(CalendarToken::Plain("kalendarz-token".to_string())),
+        calendar_lang: CalendarLanguage::Pl,
+        exams_enabled: true,
+        json_enabled: true,
+        real_ip_header: None,
+      },
     }
   }
 

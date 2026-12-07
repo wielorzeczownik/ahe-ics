@@ -1,14 +1,9 @@
-use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::sync::LazyLock;
 
-use axum::extract::{ConnectInfo, Query, State};
-use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
-use axum::routing::{get, post};
+use axum::extract::State;
+use axum::routing::post;
 use axum::{Form, Router};
-use chrono::NaiveDate;
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 use serde::Deserialize;
 use tracing::warn;
@@ -16,29 +11,7 @@ use tracing::warn;
 use crate::app::AppState;
 use crate::config::SharedConfig;
 use crate::web::AppError;
-use crate::web::calendar::{CalendarQueryParams, fetch_calendar_data, render_calendar_ics};
-use crate::web::dto::CalendarJsonResponse;
-
-/// Query params for the shared binary
-#[derive(Debug, Deserialize)]
-struct CalendarQuery {
-  /// Encrypted credentials minted by `POST /link`
-  #[serde(rename = "c")]
-  link: String,
-  from: Option<NaiveDate>,
-  to: Option<NaiveDate>,
-  token: Option<String>,
-}
-
-impl From<CalendarQuery> for CalendarQueryParams {
-  fn from(query: CalendarQuery) -> Self {
-    Self {
-      from: query.from,
-      to: query.to,
-      token: query.token,
-    }
-  }
-}
+use crate::web::routes::calendar_routes;
 
 #[derive(Deserialize)]
 struct LinkForm {
@@ -58,65 +31,9 @@ static LINK_BRAKE: LazyLock<DefaultDirectRateLimiter> =
 
 /// Builds the HTTP router for the shared binary
 pub fn shared_router(state: AppState<SharedConfig>) -> Router {
-  let mut router = Router::new()
-    .route("/calendar.ics", get(calendar_ics))
-    .route("/calendar/me.ics", get(calendar_ics))
+  calendar_routes(&state)
     .route("/link", post(create_link))
-    .route("/healthz", get(healthz))
-    .fallback(not_found);
-
-  if state.config.json_enabled {
-    router = router
-      .route("/calendar.json", get(calendar_json))
-      .route("/calendar/me.json", get(calendar_json));
-  }
-
-  router.with_state(state)
-}
-
-async fn not_found() -> impl IntoResponse {
-  (StatusCode::NOT_FOUND, "Not Found")
-}
-
-async fn calendar_ics(
-  State(state): State<AppState<SharedConfig>>,
-  Query(query): Query<CalendarQuery>,
-  headers: HeaderMap,
-  ConnectInfo(addr): ConnectInfo<SocketAddr>,
-) -> Result<impl IntoResponse, AppError> {
-  let (username, password) = resolve_credentials(&state.config, &query)?;
-  let ics = render_calendar_ics(state, &username, &password, query.into(), headers, addr).await?;
-  Ok(([(CONTENT_TYPE, "text/calendar; charset=utf-8")], ics))
-}
-
-async fn calendar_json(
-  State(state): State<AppState<SharedConfig>>,
-  Query(query): Query<CalendarQuery>,
-  headers: HeaderMap,
-  ConnectInfo(addr): ConnectInfo<SocketAddr>,
-) -> Result<impl IntoResponse, AppError> {
-  let (username, password) = resolve_credentials(&state.config, &query)?;
-  let data = fetch_calendar_data(state, &username, &password, query.into(), headers, addr).await?;
-  let body = serde_json::to_vec(&CalendarJsonResponse::from_parts(
-    data.student_id,
-    data.from,
-    data.to,
-    data.plan,
-    data.exams,
-  ))
-  .map_err(anyhow::Error::from)?;
-  Ok(([(CONTENT_TYPE, "application/json; charset=utf-8")], body))
-}
-
-/// Credentials sealed into the `c` param by `POST /link`
-fn resolve_credentials(
-  config: &SharedConfig,
-  query: &CalendarQuery,
-) -> Result<(String, String), AppError> {
-  config
-    .link_key
-    .open(&query.link)
-    .ok_or_else(|| AppError::unauthorized("invalid or expired link"))
+    .with_state(state)
 }
 
 /// Checks the credentials against WPS and returns a calendar path with them
@@ -125,8 +42,9 @@ async fn create_link(
   State(state): State<AppState<SharedConfig>>,
   Form(form): Form<LinkForm>,
 ) -> Result<String, AppError> {
+  let calendar_token = &state.config.settings.calendar_token;
   let token = form.token.filter(|token| !token.is_empty());
-  if let Some(expected) = &state.config.calendar_token
+  if let Some(expected) = calendar_token
     && !token.as_deref().is_some_and(|token| expected.verify(token))
   {
     warn!("unauthorized: invalid calendar token on link creation");
@@ -161,7 +79,7 @@ async fn create_link(
 
   let sealed = state.config.link_key.seal(&form.username, &form.password)?;
   let mut params = vec![("c", sealed.as_str())];
-  if state.config.calendar_token.is_some()
+  if calendar_token.is_some()
     && let Some(token) = &token
   {
     params.push(("token", token));
@@ -169,9 +87,4 @@ async fn create_link(
   let query = serde_urlencoded::to_string(params).map_err(anyhow::Error::from)?;
 
   Ok(format!("/calendar.ics?{query}\n"))
-}
-
-/// Shared instance healthz
-async fn healthz(_state: State<AppState<SharedConfig>>) -> impl IntoResponse {
-  StatusCode::NO_CONTENT
 }

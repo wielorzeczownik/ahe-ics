@@ -18,6 +18,7 @@ pub struct StudentContext {
 }
 
 /// Per-user student metadata cache, keyed by the full credential pair
+#[derive(Clone)]
 pub struct StudentContextCache {
   inner: Cache<CredentialKey, StudentContext>,
 }

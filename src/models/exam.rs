@@ -1,5 +1,5 @@
 use chrono::NaiveDateTime;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct CurrentAcademicYearResponse {
@@ -21,13 +21,13 @@ pub struct ExamProtocolItem {
   pub exam_card_id: i64,
   #[serde(rename = "Przedmiot", default)]
   pub subject: String,
-  #[serde(rename = "SposobRozliczaniaNazwa", default)]
+  #[serde(rename = "SposobRozliczaniaNazwa")]
   pub settlement_method_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ExamProtocolIntermediateItem {
-  #[serde(rename = "SposobRozliczaniaNazwa", default)]
+  #[serde(rename = "SposobRozliczaniaNazwa")]
   pub settlement_method_name: Option<String>,
 }
 
@@ -37,19 +37,19 @@ pub struct ExamScheduleItem {
   pub published_data_id: i64,
   #[serde(rename = "EgzPrzedmiot", default)]
   pub exam_subject: String,
-  #[serde(rename = "Uwagi", default)]
+  #[serde(rename = "Uwagi")]
   pub notes: Option<String>,
   #[serde(rename = "EgzData")]
   pub exam_date: NaiveDateTime,
-  #[serde(rename = "GodzOd", default)]
+  #[serde(rename = "GodzOd")]
   pub start_time: Option<String>,
-  #[serde(rename = "GodzDo", default)]
+  #[serde(rename = "GodzDo")]
   pub end_time: Option<String>,
-  #[serde(rename = "Sala", default)]
+  #[serde(rename = "Sala")]
   pub room: Option<String>,
-  #[serde(rename = "Wykladowca", default)]
+  #[serde(rename = "Wykladowca")]
   pub lecturer: Option<String>,
-  #[serde(rename = "OpisSzczegolowy", default)]
+  #[serde(rename = "OpisSzczegolowy")]
   pub details: Option<String>,
   #[serde(rename = "PdOdbbiorcy", default)]
   pub recipients: Vec<ExamRecipient>,
@@ -57,11 +57,11 @@ pub struct ExamScheduleItem {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ExamRecipient {
-  #[serde(rename = "Sekcja", default)]
+  #[serde(rename = "Sekcja")]
   pub section: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ExamEvent {
   pub published_data_id: i64,
   pub subject: String,
