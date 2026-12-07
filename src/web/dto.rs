@@ -2,6 +2,7 @@ use chrono::{NaiveDate, NaiveDateTime};
 use serde::Serialize;
 
 use crate::models::{ExamEvent, PlanItem};
+use crate::web::calendar::CalendarRenderData;
 
 #[derive(Debug, Serialize)]
 pub(crate) struct CalendarJsonResponse {
@@ -9,7 +10,7 @@ pub(crate) struct CalendarJsonResponse {
   from: NaiveDate,
   to: NaiveDate,
   plan: Vec<CalendarPlanJsonItem>,
-  exams: Vec<CalendarExamJsonItem>,
+  exams: Vec<ExamEvent>,
 }
 
 #[derive(Debug, Serialize)]
@@ -27,33 +28,14 @@ struct CalendarPlanJsonItem {
   form_color: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
-struct CalendarExamJsonItem {
-  published_data_id: i64,
-  subject: String,
-  notes: Option<String>,
-  location: Option<String>,
-  lecturer: Option<String>,
-  details: Option<String>,
-  starts: NaiveDateTime,
-  ends: NaiveDateTime,
-  is_retake: bool,
-}
-
-impl CalendarJsonResponse {
-  pub(crate) fn from_parts(
-    student_id: i64,
-    from: NaiveDate,
-    to: NaiveDate,
-    plan: Vec<PlanItem>,
-    exams: Vec<ExamEvent>,
-  ) -> Self {
+impl From<CalendarRenderData> for CalendarJsonResponse {
+  fn from(data: CalendarRenderData) -> Self {
     Self {
-      student_id,
-      from,
-      to,
-      plan: plan.into_iter().map(Into::into).collect(),
-      exams: exams.into_iter().map(Into::into).collect(),
+      student_id: data.student_id,
+      from: data.from,
+      to: data.to,
+      plan: data.plan.into_iter().map(Into::into).collect(),
+      exams: data.exams,
     }
   }
 }
@@ -72,22 +54,6 @@ impl From<PlanItem> for CalendarPlanJsonItem {
       webinar: value.webinar,
       instructors: value.instructors.into_iter().map(|i| i.full_name).collect(),
       form_color: value.form_color,
-    }
-  }
-}
-
-impl From<ExamEvent> for CalendarExamJsonItem {
-  fn from(value: ExamEvent) -> Self {
-    Self {
-      published_data_id: value.published_data_id,
-      subject: value.subject,
-      notes: value.notes,
-      location: value.location,
-      lecturer: value.lecturer,
-      details: value.details,
-      starts: value.starts,
-      ends: value.ends,
-      is_retake: value.is_retake,
     }
   }
 }

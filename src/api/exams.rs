@@ -1,11 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use anyhow::{Context, Result};
-use chrono::{Duration, NaiveDate, NaiveTime};
-use reqwest::Client;
+use anyhow::Result;
+use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 use tracing::{debug, warn};
 
-use super::API_BASE_URL;
+use super::ApiClient;
 use crate::models::{
   CurrentAcademicYearResponse, ExamEvent, ExamProtocolIntermediateItem, ExamProtocolItem,
   ExamRecipient, ExamScheduleItem, TermQuery,
@@ -20,22 +19,30 @@ const API_CURRENT_ACADEMIC_YEAR_PATH: &str = "/api/Slowniki/GETPobierzAktualnyRo
 /// Settlement label that marks a subject as an exam (vs a plain pass).
 const EXAM_SETTLEMENT_NAME: &str = "egzamin";
 
-pub async fn get_exams(
-  client: &Client,
+pub(super) async fn get_exams(
+  api: &ApiClient,
   access_token: &str,
   index_id: i64,
   section_name: Option<&str>,
   from: NaiveDate,
   to: NaiveDate,
 ) -> Result<Vec<ExamEvent>> {
-  let academic_year = get_current_academic_year(client, access_token).await?;
-  let terms = build_terms_for_year(academic_year);
+  let current: CurrentAcademicYearResponse = api
+    .get_json(
+      access_token,
+      API_CURRENT_ACADEMIC_YEAR_PATH,
+      "",
+      "current academic year",
+    )
+    .await?;
+  let today = chrono::Local::now().date_naive();
+  let terms = terms_for_window(current.academic_year, from, today);
 
   let mut subjects_by_term: BTreeMap<TermQuery, BTreeSet<String>> = BTreeMap::new();
   for term in terms {
-    match get_exam_protocol(client, access_token, index_id, term).await {
+    match get_exam_protocol(api, access_token, index_id, term).await {
       Ok(items) => {
-        let subjects = resolve_exam_subjects_for_term(client, access_token, term, items).await;
+        let subjects = resolve_exam_subjects_for_term(api, access_token, term, items).await;
         if !subjects.is_empty() {
           subjects_by_term.insert(term, subjects);
         }
@@ -63,10 +70,10 @@ pub async fn get_exams(
   let mut seen = HashSet::new();
 
   for (term, subjects) in subjects_by_term {
-    match get_exam_schedule(client, access_token, term).await {
+    match get_exam_schedule(api, access_token, term).await {
       Ok(items) => {
         for item in items {
-          let Some(normalized_subject) = normalize_subject(&item.exam_subject) else {
+          let Some(normalized_subject) = normalize_text(&item.exam_subject) else {
             continue;
           };
           if !subjects.contains(&normalized_subject) {
@@ -80,11 +87,7 @@ pub async fn get_exams(
             continue;
           };
 
-          let key = format!(
-            "{}|{}|{}",
-            event.published_data_id, event.starts, normalized_subject
-          );
-          if seen.insert(key) {
+          if seen.insert((event.published_data_id, event.starts, normalized_subject)) {
             events.push(event);
           }
         }
@@ -109,72 +112,30 @@ pub async fn get_exams(
   Ok(events)
 }
 
-/// Reads current academic year used by WPS dictionary endpoints.
-async fn get_current_academic_year(client: &Client, access_token: &str) -> Result<i32> {
-  let url = format!("{API_BASE_URL}{API_CURRENT_ACADEMIC_YEAR_PATH}");
-
-  debug!("GET {API_CURRENT_ACADEMIC_YEAR_PATH}");
-  let resp = client
-    .get(url)
-    .bearer_auth(access_token)
-    .send()
-    .await
-    .context("current academic year request failed")?;
-
-  let status = resp.status();
-  if !status.is_success() {
-    let text = resp.text().await.unwrap_or_default();
-    anyhow::bail!("current academic year failed: {status} body={text}");
-  }
-
-  let payload = resp
-    .json::<CurrentAcademicYearResponse>()
-    .await
-    .context("invalid current academic year json")?;
-
-  Ok(payload.academic_year)
-}
-
 /// Fetches detailed exam protocol entries for a student index and term.
 async fn get_exam_protocol(
-  client: &Client,
+  api: &ApiClient,
   access_token: &str,
   index_id: i64,
   term: TermQuery,
 ) -> Result<Vec<ExamProtocolItem>> {
-  let url = format!(
-    "{API_BASE_URL}{API_EXAM_PROTOCOL_PATH}?IndeksID={index_id}&RokAkad={}&SemestrID={}",
+  let query = format!(
+    "IndeksID={index_id}&RokAkad={}&SemestrID={}",
     term.academic_year, term.semester_id
   );
-
-  debug!(
-    index_id,
-    academic_year = term.academic_year,
-    semester_id = term.semester_id,
-    "GET {API_EXAM_PROTOCOL_PATH}"
-  );
-  let resp = client
-    .get(url)
-    .bearer_auth(access_token)
-    .send()
+  api
+    .get_json(
+      access_token,
+      API_EXAM_PROTOCOL_PATH,
+      &query,
+      "exam protocol",
+    )
     .await
-    .context("exam protocol request failed")?;
-
-  let status = resp.status();
-  if !status.is_success() {
-    let text = resp.text().await.unwrap_or_default();
-    anyhow::bail!("exam protocol failed: {status} body={text}");
-  }
-
-  resp
-    .json::<Vec<ExamProtocolItem>>()
-    .await
-    .context("invalid exam protocol json")
 }
 
 /// Resolves subjects that should be treated as exams for a given term.
 async fn resolve_exam_subjects_for_term(
-  client: &Client,
+  api: &ApiClient,
   access_token: &str,
   term: TermQuery,
   items: Vec<ExamProtocolItem>,
@@ -185,7 +146,7 @@ async fn resolve_exam_subjects_for_term(
   let mut settlement_cache: HashMap<(i64, i64), bool> = HashMap::new();
 
   for item in items {
-    let Some(normalized_subject) = normalize_subject(&item.subject) else {
+    let Some(normalized_subject) = normalize_text(&item.subject) else {
       continue;
     };
 
@@ -205,13 +166,15 @@ async fn resolve_exam_subjects_for_term(
     let is_exam = if let Some(value) = settlement_cache.get(&cache_key) {
       *value
     } else {
-      let value = match get_exam_protocol_intermediate(
-        client,
-        access_token,
-        exam_card_id,
-        exam_card_position_id,
-      )
-      .await
+      let query = format!("KartaEgzID={exam_card_id}&KartaEgzPozID={exam_card_position_id}");
+      let value = match api
+        .get_json::<Vec<ExamProtocolIntermediateItem>>(
+          access_token,
+          API_EXAM_PROTOCOL_INTERMEDIATE_PATH,
+          &query,
+          "exam protocol intermediate",
+        )
+        .await
       {
         Ok(entries) => entries
           .iter()
@@ -240,77 +203,23 @@ async fn resolve_exam_subjects_for_term(
   subjects
 }
 
-/// Fetches intermediate protocol details used when settlement is missing in the detailed protocol.
-async fn get_exam_protocol_intermediate(
-  client: &Client,
-  access_token: &str,
-  exam_card_id: i64,
-  exam_card_position_id: i64,
-) -> Result<Vec<ExamProtocolIntermediateItem>> {
-  let url = format!(
-    "{API_BASE_URL}{API_EXAM_PROTOCOL_INTERMEDIATE_PATH}?KartaEgzID={exam_card_id}&KartaEgzPozID={exam_card_position_id}"
-  );
-
-  debug!(
-    exam_card_id,
-    exam_card_position_id, "GET {API_EXAM_PROTOCOL_INTERMEDIATE_PATH}"
-  );
-  let resp = client
-    .get(url)
-    .bearer_auth(access_token)
-    .send()
-    .await
-    .context("exam protocol intermediate request failed")?;
-
-  let status = resp.status();
-  if !status.is_success() {
-    let text = resp.text().await.unwrap_or_default();
-    anyhow::bail!("exam protocol intermediate failed: {status} body={text}");
-  }
-
-  resp
-    .json::<Vec<ExamProtocolIntermediateItem>>()
-    .await
-    .context("invalid exam protocol intermediate json")
-}
-
 /// Fetches public exam schedule entries for the selected academic term.
 async fn get_exam_schedule(
-  client: &Client,
+  api: &ApiClient,
   access_token: &str,
   term: TermQuery,
 ) -> Result<Vec<ExamScheduleItem>> {
-  let url = format!(
-    "{API_BASE_URL}{API_EXAM_FILTER_PATH}?KierunekID=&PracownikID=&RokAkad={}&SekcjaID=&SemestrID={}&SystemID=&TrybID=",
+  let query = format!(
+    "KierunekID=&PracownikID=&RokAkad={}&SekcjaID=&SemestrID={}&SystemID=&TrybID=",
     term.academic_year, term.semester_id
   );
-
-  debug!(
-    academic_year = term.academic_year,
-    semester_id = term.semester_id,
-    "GET {API_EXAM_FILTER_PATH}"
-  );
-  let resp = client
-    .get(url)
-    .bearer_auth(access_token)
-    .send()
+  api
+    .get_json(access_token, API_EXAM_FILTER_PATH, &query, "exam schedule")
     .await
-    .context("exam schedule request failed")?;
-
-  let status = resp.status();
-  if !status.is_success() {
-    let text = resp.text().await.unwrap_or_default();
-    anyhow::bail!("exam schedule failed: {status} body={text}");
-  }
-
-  resp
-    .json::<Vec<ExamScheduleItem>>()
-    .await
-    .context("invalid exam schedule json")
 }
 
-/// Normalizes free text values for case-insensitive matching.
-fn normalize_subject(value: &str) -> Option<String> {
+/// Collapses whitespace and lowercases free text for case-insensitive matching.
+fn normalize_text(value: &str) -> Option<String> {
   let normalized = value
     .split_whitespace()
     .collect::<Vec<_>>()
@@ -325,7 +234,7 @@ fn normalize_subject(value: &str) -> Option<String> {
 
 /// Returns true when settlement label maps to the configured "exam" keyword.
 fn is_exam_settlement(value: Option<&str>) -> bool {
-  normalize_subject(value.unwrap_or_default()).is_some_and(|name| name == EXAM_SETTLEMENT_NAME)
+  normalize_text(value.unwrap_or_default()).is_some_and(|name| name == EXAM_SETTLEMENT_NAME)
 }
 
 /// Maps a raw exam schedule item into an ICS event within the requested date window.
@@ -376,13 +285,13 @@ fn is_retake_notes(notes: Option<&str>) -> bool {
 
 /// Soft section guard used to disambiguate exams that share a subject name across sections.
 fn recipient_section_matches(recipients: &[ExamRecipient], section_name: Option<&str>) -> bool {
-  let Some(section) = section_name.and_then(normalize_subject) else {
+  let Some(section) = section_name.and_then(normalize_text) else {
     return true;
   };
 
   let mut saw_section = false;
   for recipient in recipients {
-    if let Some(value) = recipient.section.as_deref().and_then(normalize_subject) {
+    if let Some(value) = recipient.section.as_deref().and_then(normalize_text) {
       saw_section = true;
       if value == section {
         return true;
@@ -429,18 +338,33 @@ fn clean_lecturer(value: Option<String>) -> Option<String> {
   })
 }
 
-/// Builds the default pair of terms (winter/summer) for the academic year.
-fn build_terms_for_year(academic_year: i32) -> Vec<TermQuery> {
-  vec![
-    TermQuery {
-      academic_year,
-      semester_id: 1,
-    },
-    TermQuery {
-      academic_year,
-      semester_id: 2,
-    },
-  ]
+/// First day of the academic year `today` falls in (Polish years start on 1 October).
+fn academic_year_start(today: NaiveDate) -> NaiveDate {
+  let year = if today.month() >= 10 {
+    today.year()
+  } else {
+    today.year() - 1
+  };
+  NaiveDate::from_ymd_opt(year, 10, 1).unwrap_or(today)
+}
+
+/// Winter and summer terms of every academic year the window touches. A window
+/// reaching back past 1 October also covers the previous year's resit session.
+fn terms_for_window(current_year: i32, from: NaiveDate, today: NaiveDate) -> Vec<TermQuery> {
+  let first_year = if from < academic_year_start(today) {
+    current_year - 1
+  } else {
+    current_year
+  };
+
+  (first_year..=current_year)
+    .flat_map(|academic_year| {
+      [1, 2].map(|semester_id| TermQuery {
+        academic_year,
+        semester_id,
+      })
+    })
+    .collect()
 }
 
 #[cfg(test)]
@@ -474,17 +398,17 @@ mod tests {
   }
 
   #[test]
-  fn normalize_subject_collapses_whitespace_and_case() {
+  fn normalize_text_collapses_whitespace_and_case() {
     assert_eq!(
-      normalize_subject("  Analiza   MATEMATYCZNA \n II "),
+      normalize_text("  Analiza   MATEMATYCZNA \n II "),
       Some("analiza matematyczna ii".to_string())
     );
   }
 
   #[test]
-  fn normalize_subject_rejects_blank_values() {
-    assert_eq!(normalize_subject(""), None);
-    assert_eq!(normalize_subject("   \t\n "), None);
+  fn normalize_text_rejects_blank_values() {
+    assert_eq!(normalize_text(""), None);
+    assert_eq!(normalize_text("   \t\n "), None);
   }
 
   #[test]
@@ -659,12 +583,33 @@ mod tests {
   }
 
   #[test]
-  fn build_terms_for_year_covers_both_semesters() {
-    let terms = build_terms_for_year(2025);
+  fn terms_cover_both_semesters_of_the_current_year() {
+    let terms = terms_for_window(2025, date(2025, 11, 1), date(2025, 12, 1));
 
     assert_eq!(terms.len(), 2);
     assert!(terms.iter().all(|term| term.academic_year == 2025));
     assert_eq!(terms[0].semester_id, 1);
     assert_eq!(terms[1].semester_id, 2);
+  }
+
+  #[test]
+  fn terms_reach_into_the_previous_year_when_the_window_does() {
+    // October request with a 60 day lookback covers the September resit session
+    let terms = terms_for_window(2025, date(2025, 8, 15), date(2025, 10, 14));
+
+    assert_eq!(
+      terms
+        .iter()
+        .map(|term| (term.academic_year, term.semester_id))
+        .collect::<Vec<_>>(),
+      vec![(2024, 1), (2024, 2), (2025, 1), (2025, 2)]
+    );
+  }
+
+  #[test]
+  fn academic_year_starts_on_the_first_of_october() {
+    assert_eq!(academic_year_start(date(2025, 10, 1)), date(2025, 10, 1));
+    assert_eq!(academic_year_start(date(2025, 9, 30)), date(2024, 10, 1));
+    assert_eq!(academic_year_start(date(2026, 3, 1)), date(2025, 10, 1));
   }
 }

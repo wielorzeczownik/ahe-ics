@@ -19,9 +19,9 @@ pub struct PlanItem {
   pub class_type: String,
   #[serde(rename = "TypZajecSkrot")]
   pub class_type_short: String,
-  #[serde(rename = "SalaNumer", default)]
+  #[serde(rename = "SalaNumer")]
   pub room_number: Option<String>,
-  #[serde(rename = "SalaAdres", default)]
+  #[serde(rename = "SalaAdres")]
   pub room_address: Option<String>,
   #[serde(rename = "Webinar", default)]
   pub webinar: bool,
@@ -29,6 +29,6 @@ pub struct PlanItem {
   pub instructors: Vec<Instructor>,
   #[serde(rename = "IDPlanZajecPoz")]
   pub schedule_item_id: i64,
-  #[serde(rename = "FormaKolor", default)]
+  #[serde(rename = "FormaKolor")]
   pub form_color: Option<String>,
 }

@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 
 use axum::http::HeaderMap;
 use chrono::{Duration, NaiveDate};
+use serde::Deserialize;
 use tracing::{debug, info, warn};
 
 use crate::app::AppState;
@@ -11,13 +12,17 @@ use crate::config::ServerSettings;
 use crate::ics::{calendar_id, render_calendar};
 use crate::models::{ExamEvent, PlanItem};
 use crate::web::AppError;
-use crate::web::real_ip::resolve_client_ip;
+use crate::web::real_ip::{ClientIpSource, resolve_client_ip};
 
-#[derive(Debug)]
-pub(crate) struct CalendarQueryParams {
-  pub(crate) from: Option<NaiveDate>,
-  pub(crate) to: Option<NaiveDate>,
-  pub(crate) token: Option<String>,
+/// Query params of the calendar endpoints, for both binaries.
+#[derive(Debug, Deserialize)]
+pub(crate) struct CalendarQuery {
+  /// Encrypted credentials minted by `POST /link` (shared binary only)
+  #[serde(rename = "c")]
+  link: Option<String>,
+  from: Option<NaiveDate>,
+  to: Option<NaiveDate>,
+  token: Option<String>,
 }
 
 #[derive(Debug)]
@@ -57,15 +62,12 @@ impl fmt::Debug for CalendarRequestContext {
 }
 
 pub(crate) async fn render_calendar_ics<C: ServerSettings>(
-  state: AppState<C>,
-  username: &str,
-  password: &str,
-  query: CalendarQueryParams,
-  headers: HeaderMap,
+  state: &AppState<C>,
+  query: CalendarQuery,
+  headers: &HeaderMap,
   addr: SocketAddr,
 ) -> Result<String, AppError> {
-  let context =
-    prepare_calendar_request_context(&state, username, password, query, headers, addr).await?;
+  let context = prepare_calendar_request_context(state, query, headers, addr).await?;
 
   let key = IcsCacheKey {
     student_id: context.student_id,
@@ -79,12 +81,12 @@ pub(crate) async fn render_calendar_ics<C: ServerSettings>(
   }
 
   debug!("ics cache miss");
-  let data = fetch_calendar_render_data(&state, &context).await?;
+  let data = fetch_calendar_render_data(state, context).await?;
   let ics = render_calendar(
     &data.calendar_id,
     &data.plan,
     &data.exams,
-    state.config.calendar_lang(),
+    state.config.settings().calendar_lang,
   )?;
 
   state.ics_cache.insert(key, ics.clone()).await;
@@ -93,41 +95,37 @@ pub(crate) async fn render_calendar_ics<C: ServerSettings>(
 }
 
 pub(crate) async fn fetch_calendar_data<C: ServerSettings>(
-  state: AppState<C>,
-  username: &str,
-  password: &str,
-  query: CalendarQueryParams,
-  headers: HeaderMap,
+  state: &AppState<C>,
+  query: CalendarQuery,
+  headers: &HeaderMap,
   addr: SocketAddr,
 ) -> Result<CalendarRenderData, AppError> {
-  let context =
-    prepare_calendar_request_context(&state, username, password, query, headers, addr).await?;
-  fetch_calendar_render_data(&state, &context).await
+  let context = prepare_calendar_request_context(state, query, headers, addr).await?;
+  fetch_calendar_render_data(state, context).await
 }
 
 async fn prepare_calendar_request_context<C: ServerSettings>(
   state: &AppState<C>,
-  username: &str,
-  password: &str,
-  query: CalendarQueryParams,
-  headers: HeaderMap,
+  query: CalendarQuery,
+  headers: &HeaderMap,
   addr: SocketAddr,
 ) -> Result<CalendarRequestContext, AppError> {
+  let (username, password) = state
+    .config
+    .credentials(query.link.as_deref())
+    .ok_or_else(|| AppError::unauthorized("invalid or expired link"))?;
+  let settings = state.config.settings();
+
   let peer_ip = addr.ip();
-  let resolved_ip = resolve_client_ip(peer_ip, &headers, state.config.real_ip_header());
-  if matches!(
-    resolved_ip.source,
-    crate::web::real_ip::ClientIpSource::HeaderInvalid
-  ) {
+  let resolved_ip = resolve_client_ip(peer_ip, headers, settings.real_ip_header.as_deref());
+  if matches!(resolved_ip.source, ClientIpSource::HeaderInvalid) {
     warn!(peer_ip = %peer_ip, ip_source = %resolved_ip.source, "real-ip header invalid, falling back to peer address");
   }
   info!(ip = %resolved_ip.ip, "calendar request");
 
-  if let Some(expected) = state.config.calendar_token() {
-    let provided = extract_token(&query, &headers);
-    let is_valid = provided
-      .as_deref()
-      .is_some_and(|value| expected.verify(value));
+  if let Some(expected) = &settings.calendar_token {
+    let is_valid =
+      extract_token(query.token.as_deref(), headers).is_some_and(|value| expected.verify(value));
 
     if !is_valid {
       warn!(ip = %resolved_ip.ip, "unauthorized: invalid calendar token");
@@ -138,10 +136,10 @@ async fn prepare_calendar_request_context<C: ServerSettings>(
   let today = chrono::Local::now().date_naive();
   let from = query
     .from
-    .unwrap_or_else(|| today - Duration::days(state.config.calendar_past_days()));
+    .unwrap_or_else(|| today - Duration::days(settings.calendar_past_days));
   let to = query
     .to
-    .unwrap_or_else(|| today + Duration::days(state.config.calendar_future_days()));
+    .unwrap_or_else(|| today + Duration::days(settings.calendar_future_days));
 
   if to < from {
     return Err(AppError::bad_request("to must be >= from"));
@@ -149,7 +147,7 @@ async fn prepare_calendar_request_context<C: ServerSettings>(
 
   let token = match state
     .token_cache
-    .get_or_login(username, password, &state.api)
+    .get_or_login(&username, &password, &state.api)
     .await
   {
     Ok(value) => value,
@@ -161,9 +159,9 @@ async fn prepare_calendar_request_context<C: ServerSettings>(
   let student_context = state
     .student_context_cache
     .get_or_fetch(
-      username,
-      password,
-      state.config.exams_enabled(),
+      &username,
+      &password,
+      settings.exams_enabled,
       &state.api,
       &token,
     )
@@ -172,7 +170,7 @@ async fn prepare_calendar_request_context<C: ServerSettings>(
   Ok(CalendarRequestContext {
     token,
     calendar_id: calendar_id(
-      &credential_key(username, password),
+      &credential_key(&username, &password),
       student_context.student_id,
     ),
     student_id: student_context.student_id,
@@ -183,72 +181,63 @@ async fn prepare_calendar_request_context<C: ServerSettings>(
   })
 }
 
+/// Fetches the plan and exams in parallel. `index_id` is only set when exams
+/// are enabled and the student cache resolved an index, and it already
+/// logged why when it did not.
 async fn fetch_calendar_render_data<C: ServerSettings>(
   state: &AppState<C>,
-  context: &CalendarRequestContext,
+  context: CalendarRequestContext,
 ) -> Result<CalendarRenderData, AppError> {
-  let date_from = context.from.format("%Y-%m-%d").to_string();
-  let date_to = context.to.format("%Y-%m-%d").to_string();
   let plan = state
     .api
-    .get_plan(&context.token, context.student_id, &date_from, &date_to)
-    .await?;
-  let exams = if state.config.exams_enabled() {
-    if let Some(index_id) = context.index_id {
-      match state
-        .api
-        .get_exams(
-          &context.token,
-          index_id,
-          context.section_name.as_deref(),
-          context.from,
-          context.to,
-        )
-        .await
-      {
-        Ok(items) => items,
-        Err(error) => {
-          warn!(
-            context.student_id,
-            error = %error,
-            "failed to fetch exams, continuing with schedule only"
-          );
-          Vec::new()
-        }
-      }
-    } else {
-      warn!(
-        context.student_id,
-        "IndeksID not found in student data, skipping exams"
-      );
-      Vec::new()
-    }
-  } else {
-    info!("exam fetching disabled by AHE_CAL_EXAMS_ENABLED");
-    Vec::new()
+    .get_plan(&context.token, context.student_id, context.from, context.to);
+  let exams = async {
+    let Some(index_id) = context.index_id else {
+      return Vec::new();
+    };
+    state
+      .api
+      .get_exams(
+        &context.token,
+        index_id,
+        context.section_name.as_deref(),
+        context.from,
+        context.to,
+      )
+      .await
+      .unwrap_or_else(|error| {
+        warn!(
+          context.student_id,
+          error = %error,
+          "failed to fetch exams, continuing with schedule only"
+        );
+        Vec::new()
+      })
   };
+  let (plan, exams) = tokio::join!(plan, exams);
 
   Ok(CalendarRenderData {
     student_id: context.student_id,
-    calendar_id: context.calendar_id.clone(),
+    calendar_id: context.calendar_id,
     from: context.from,
     to: context.to,
-    plan,
+    plan: plan?,
     exams,
   })
 }
 
-fn extract_token(query: &CalendarQueryParams, headers: &HeaderMap) -> Option<String> {
-  let header_token = headers
-    .get("x-calendar-token")
-    .and_then(|value| value.to_str().ok())
-    .map(str::to_string);
+fn extract_token<'a>(query_token: Option<&'a str>, headers: &'a HeaderMap) -> Option<&'a str> {
+  let header_token = || {
+    headers
+      .get("x-calendar-token")
+      .and_then(|value| value.to_str().ok())
+  };
+  let bearer_token = || {
+    headers
+      .get("authorization")
+      .and_then(|value| value.to_str().ok())
+      .and_then(|value| value.strip_prefix("Bearer "))
+  };
 
-  let bearer_token = headers
-    .get("authorization")
-    .and_then(|value| value.to_str().ok())
-    .and_then(|value| value.strip_prefix("Bearer "))
-    .map(str::to_string);
-
-  query.token.clone().or(header_token).or(bearer_token)
+  query_token.or_else(header_token).or_else(bearer_token)
 }
