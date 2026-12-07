@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.4](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.3...v2.0.4) - 2026-12-07
+
+### Refactoring
+
+- Simplify api, config and routing; fix link errors and previous-year exams (#283) ([b06fec9](https://github.com/wielorzeczownik/ahe-ics/commit/b06fec9668a501fb192e1584e10d03cfdb1c95ae))
+
+### Documentation
+
+- Rename title to AHE Calendar ([00cf6cf](https://github.com/wielorzeczownik/ahe-ics/commit/00cf6cf26a94c4b99c2043c228590bf35e83646c))
+
+### CI/CD
+
+- Run label and assign on pull_request now that pull_request_target is blocked (#287) ([f64a097](https://github.com/wielorzeczownik/ahe-ics/commit/f64a097278209bacbb8602e572996eac443bee9e))
+- Update dtolnay/rust-toolchain digest to 3900882 (#267) ([e8fd09a](https://github.com/wielorzeczownik/ahe-ics/commit/e8fd09ab27b6aa15a7e23bebe70bb10eb302b80d))
+- Update dependency prettier to v3.10.2 (#279) ([fc1244a](https://github.com/wielorzeczownik/ahe-ics/commit/fc1244abe1b6660a456bf01254adbc8cb39da592))
+- Update anchore/sbom-action action to v0.24.4 (#278) ([7bd2919](https://github.com/wielorzeczownik/ahe-ics/commit/7bd29192007e001fca845e40254abf771dbebf00))
+- Update softprops/action-gh-release action to v3.0.5 (#280) ([065a588](https://github.com/wielorzeczownik/ahe-ics/commit/065a5884e1e983e42dc2b5662119017553a4a36b))
+- Update taiki-e/install-action action to v2.90.11 (#281) ([4580909](https://github.com/wielorzeczownik/ahe-ics/commit/45809095645c086eb4b5acad6c36778a34905569))
+
+### Dependencies
+
+- Lock file maintenance (#286) ([18b003b](https://github.com/wielorzeczownik/ahe-ics/commit/18b003b20c641ba7d72965c9038f46bc09b0e325))
+- Update alpine docker tag to v3.25 (#285) ([290696e](https://github.com/wielorzeczownik/ahe-ics/commit/290696e4dc14bd41955e170252aea247c99ff56c))
+- Lock file maintenance (#282) ([cf67ccf](https://github.com/wielorzeczownik/ahe-ics/commit/cf67ccfee92f335b624b5a4acb5a8e84172a7331))
+- Update rust base image (#277) ([831cd63](https://github.com/wielorzeczownik/ahe-ics/commit/831cd631f43756554ddd1b98650fa482e056e626))
+
 ## [2.0.3](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.2...v2.0.3) - 2026-12-01
 
 ### Documentation
