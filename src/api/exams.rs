@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anyhow::Result;
-use chrono::{Duration, NaiveDate, NaiveTime};
+use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 use tracing::{debug, warn};
 
 use super::ApiClient;
@@ -35,7 +35,8 @@ pub(super) async fn get_exams(
       "current academic year",
     )
     .await?;
-  let terms = build_terms_for_year(current.academic_year);
+  let today = chrono::Local::now().date_naive();
+  let terms = terms_for_window(current.academic_year, from, today);
 
   let mut subjects_by_term: BTreeMap<TermQuery, BTreeSet<String>> = BTreeMap::new();
   for term in terms {
@@ -337,18 +338,33 @@ fn clean_lecturer(value: Option<String>) -> Option<String> {
   })
 }
 
-/// Builds the default pair of terms (winter/summer) for the academic year.
-fn build_terms_for_year(academic_year: i32) -> Vec<TermQuery> {
-  vec![
-    TermQuery {
-      academic_year,
-      semester_id: 1,
-    },
-    TermQuery {
-      academic_year,
-      semester_id: 2,
-    },
-  ]
+/// First day of the academic year `today` falls in (Polish years start on 1 October).
+fn academic_year_start(today: NaiveDate) -> NaiveDate {
+  let year = if today.month() >= 10 {
+    today.year()
+  } else {
+    today.year() - 1
+  };
+  NaiveDate::from_ymd_opt(year, 10, 1).unwrap_or(today)
+}
+
+/// Winter and summer terms of every academic year the window touches. A window
+/// reaching back past 1 October also covers the previous year's resit session.
+fn terms_for_window(current_year: i32, from: NaiveDate, today: NaiveDate) -> Vec<TermQuery> {
+  let first_year = if from < academic_year_start(today) {
+    current_year - 1
+  } else {
+    current_year
+  };
+
+  (first_year..=current_year)
+    .flat_map(|academic_year| {
+      [1, 2].map(|semester_id| TermQuery {
+        academic_year,
+        semester_id,
+      })
+    })
+    .collect()
 }
 
 #[cfg(test)]
@@ -567,12 +583,33 @@ mod tests {
   }
 
   #[test]
-  fn build_terms_for_year_covers_both_semesters() {
-    let terms = build_terms_for_year(2025);
+  fn terms_cover_both_semesters_of_the_current_year() {
+    let terms = terms_for_window(2025, date(2025, 11, 1), date(2025, 12, 1));
 
     assert_eq!(terms.len(), 2);
     assert!(terms.iter().all(|term| term.academic_year == 2025));
     assert_eq!(terms[0].semester_id, 1);
     assert_eq!(terms[1].semester_id, 2);
+  }
+
+  #[test]
+  fn terms_reach_into_the_previous_year_when_the_window_does() {
+    // October request with a 60 day lookback covers the September resit session
+    let terms = terms_for_window(2025, date(2025, 8, 15), date(2025, 10, 14));
+
+    assert_eq!(
+      terms
+        .iter()
+        .map(|term| (term.academic_year, term.semester_id))
+        .collect::<Vec<_>>(),
+      vec![(2024, 1), (2024, 2), (2025, 1), (2025, 2)]
+    );
+  }
+
+  #[test]
+  fn academic_year_starts_on_the_first_of_october() {
+    assert_eq!(academic_year_start(date(2025, 10, 1)), date(2025, 10, 1));
+    assert_eq!(academic_year_start(date(2025, 9, 30)), date(2024, 10, 1));
+    assert_eq!(academic_year_start(date(2026, 3, 1)), date(2025, 10, 1));
   }
 }
