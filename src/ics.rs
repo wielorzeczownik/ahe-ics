@@ -1,5 +1,3 @@
-use std::fmt::Write;
-
 use anyhow::Result;
 use chrono::{Duration, NaiveDateTime};
 use icalendar::{Alarm, Calendar, Component, Event, EventLike, EventStatus, Property, Trigger};
@@ -34,12 +32,7 @@ pub fn calendar_id(credential_digest: &[u8], student_id: i64) -> String {
   hasher.update(b"ics-uid");
   hasher.update(student_id.to_be_bytes());
 
-  hasher.finalize()[..8]
-    .iter()
-    .fold(String::new(), |mut acc, byte| {
-      let _ = write!(acc, "{byte:02x}");
-      acc
-    })
+  hex::encode(&hasher.finalize()[..8])
 }
 
 /// Renders a list of plan items into a single ICS calendar string.
