@@ -8,6 +8,7 @@ use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 use serde::Deserialize;
 use tracing::warn;
 
+use crate::api::ApiStatusError;
 use crate::app::AppState;
 use crate::config::SharedConfig;
 use crate::web::AppError;
@@ -67,8 +68,12 @@ async fn create_link(
     .get_or_login(&form.username, &form.password, &state.api)
     .await
   {
-    // Transport errors (network, proxy, bad JSON) are not the user's fault
-    if error.downcast_ref::<reqwest::Error>().is_some() {
+    // Only a 4xx from WPS means the credentials were rejected. Transport
+    // errors, bad JSON and WPS outages are not the user's fault.
+    let rejected = error
+      .downcast_ref::<ApiStatusError>()
+      .is_some_and(|status| status.status.is_client_error());
+    if !rejected {
       return Err(AppError::from(error));
     }
     warn!("WPS login failed on link creation");
