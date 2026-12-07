@@ -8,7 +8,7 @@ use crate::api::ApiClient;
 use crate::cache::{CredentialKey, credential_key};
 use crate::models::StudentIndex;
 
-const STUDENT_CONTEXT_CACHE_TTL_SECONDS: u64 = 21_600;
+const STUDENT_CONTEXT_CACHE_TTL: Duration = Duration::from_hours(6);
 
 #[derive(Clone, Debug)]
 pub struct StudentContext {
@@ -27,7 +27,7 @@ impl Default for StudentContextCache {
   fn default() -> Self {
     Self {
       inner: Cache::builder()
-        .time_to_live(Duration::from_secs(STUDENT_CONTEXT_CACHE_TTL_SECONDS))
+        .time_to_live(STUDENT_CONTEXT_CACHE_TTL)
         .build(),
     }
   }

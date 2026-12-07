@@ -37,7 +37,7 @@ impl Default for TokenCache {
   fn default() -> Self {
     Self {
       inner: Cache::builder()
-        .time_to_live(Duration::from_secs(86400))
+        .time_to_live(Duration::from_hours(24))
         .build(),
     }
   }

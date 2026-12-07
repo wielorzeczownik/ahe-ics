@@ -3,7 +3,7 @@ use std::time::Duration;
 use chrono::NaiveDate;
 use moka::future::Cache;
 
-const ICS_CACHE_TTL_SECONDS: u64 = 600;
+const ICS_CACHE_TTL: Duration = Duration::from_mins(10);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IcsCacheKey {
@@ -16,7 +16,5 @@ pub type IcsCache = Cache<IcsCacheKey, String>;
 
 #[must_use]
 pub fn new_ics_cache() -> IcsCache {
-  Cache::builder()
-    .time_to_live(Duration::from_secs(ICS_CACHE_TTL_SECONDS))
-    .build()
+  Cache::builder().time_to_live(ICS_CACHE_TTL).build()
 }
