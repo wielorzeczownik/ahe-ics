@@ -27,7 +27,7 @@ path = "src/bin/shared.rs"
 [dependencies]
 # Runtime + error handling
 tokio = { version = "1.49.0", features = ["macros", "rt-multi-thread"] }
-anyhow = "1.0.100"
+anyhow = "1.0.105"
 
 # HTTP server
 axum = "0.8.8"
