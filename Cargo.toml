@@ -58,7 +58,7 @@ dotenvy = "0.15.7"
 
 # Calendar token verification and credential-derived cache keys
 argon2 = "0.6.0"
-sha2 = "0.11.0"
+sha2 = "0.11.3"
 subtle = "2.6.1"
 hex = "0.4.3"
 
