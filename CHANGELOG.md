@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.5](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.4...v2.0.5) (2026-12-14)
+
+
+### Fixed
+
+* **deps:** update rust crate anyhow to 1.0.105 ([#293](https://github.com/wielorzeczownik/ahe-ics/issues/293)) ([739b452](https://github.com/wielorzeczownik/ahe-ics/commit/739b4522ddb3e1d41492d46da2222982957c7138))
+* **deps:** update rust crate axum to 0.8.9 ([#294](https://github.com/wielorzeczownik/ahe-ics/issues/294)) ([33f76ce](https://github.com/wielorzeczownik/ahe-ics/commit/33f76ce5aacd21403877f6296c58ef4b425e8439))
+* **deps:** update rust crate chrono to 0.4.46 ([#295](https://github.com/wielorzeczownik/ahe-ics/issues/295)) ([e028098](https://github.com/wielorzeczownik/ahe-ics/commit/e02809817e1c90e12338eec8a869f447528ea13a))
+* **deps:** update rust crate icalendar to 0.17.17 ([#296](https://github.com/wielorzeczownik/ahe-ics/issues/296)) ([56c66a3](https://github.com/wielorzeczownik/ahe-ics/commit/56c66a37f344e9a3ed654d53d3b8c6dd62b70384))
+* **deps:** update rust crate moka to 0.12.16 ([#297](https://github.com/wielorzeczownik/ahe-ics/issues/297)) ([867e658](https://github.com/wielorzeczownik/ahe-ics/commit/867e658733cf01731b09d838e05b2ea537e400bb))
+* **deps:** update rust crate reqwest to 0.13.5 ([#298](https://github.com/wielorzeczownik/ahe-ics/issues/298)) ([e2d4187](https://github.com/wielorzeczownik/ahe-ics/commit/e2d41875566ac4129d75a3220cc2212bd3d15ea3))
+* **deps:** update rust crate sha2 to 0.11.3 ([#299](https://github.com/wielorzeczownik/ahe-ics/issues/299)) ([9c62a94](https://github.com/wielorzeczownik/ahe-ics/commit/9c62a942e1a6e8f6d9693b5de6fb974c3d60c3fc))
+
 ## [2.0.4](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.3...v2.0.4) (2026-12-07)
 
 ### Fixed
