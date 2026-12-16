@@ -27,7 +27,7 @@ cargo test --locked
 hadolint Dockerfile Dockerfile.alpine Dockerfile.release Dockerfile.alpine.release
 shfmt --diff scripts/
 shellcheck scripts/*.sh
-actionlint
+jactionlint
 markdownlint-cli2 "**/*.md"
 npx prettier --check .
 ```
