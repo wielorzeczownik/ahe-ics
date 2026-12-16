@@ -11,8 +11,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
-  ACTIONLINT_VERSION: 1.7.12
   # renovate: datasource=npm depName=prettier
   PRETTIER_VERSION: 3.10.2
 
@@ -114,10 +112,7 @@ jobs:
 
       - name: Lint workflows
         if: ${{ !cancelled() && steps.filter.outputs.workflows == 'true' }}
-        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
-        with:
-          version: ${{ env.ACTIONLINT_VERSION }}
-          shellcheck: true
+        uses: jdx/jactionlint@a802612e0846e690cda57bfdd3113b53cf4683a2 # v2.7.2
 
       - name: Format check
         if: ${{ !cancelled() && steps.filter.outputs.format == 'true' }}
