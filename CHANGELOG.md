@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.6](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.5...v2.0.6) (2026-12-17)
+
+
+### Fixed
+
+* **deps:** lock file maintenance ([#310](https://github.com/wielorzeczownik/ahe-ics/issues/310)) ([09466c1](https://github.com/wielorzeczownik/ahe-ics/commit/09466c15ca3b8f8e91dc1a07607fbae58b2cee07))
+* **deps:** update alpine:3.25 docker digest to deacde4 ([#303](https://github.com/wielorzeczownik/ahe-ics/issues/303)) ([4704804](https://github.com/wielorzeczownik/ahe-ics/commit/470480485dd7898a724aad7b21d8f0c711e532a8))
+* **deps:** update rust crate tokio to 1.54.2 ([#306](https://github.com/wielorzeczownik/ahe-ics/issues/306)) ([a001fff](https://github.com/wielorzeczownik/ahe-ics/commit/a001fff9efee8669a19a7baba758a6e3a91fcc34))
+* **deps:** update rust crate tracing-subscriber to 0.3.23 ([#307](https://github.com/wielorzeczownik/ahe-ics/issues/307)) ([08bbe5c](https://github.com/wielorzeczownik/ahe-ics/commit/08bbe5cc4f029a5119585356be86b271a5dec04b))
+* **deps:** update serde ([#308](https://github.com/wielorzeczownik/ahe-ics/issues/308)) ([a2debcf](https://github.com/wielorzeczownik/ahe-ics/commit/a2debcf0e0206403fa8721e05b89aa6b505d676e))
+
 ## [2.0.5](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.4...v2.0.5) (2026-12-14)
 
 
