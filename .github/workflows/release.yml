@@ -77,9 +77,13 @@ jobs:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             archive: tar.gz
+            build_cmd: cargo zigbuild
+            glibc: '2.35'
           - os: ubuntu-22.04
             target: aarch64-unknown-linux-gnu
             archive: tar.gz
+            build_cmd: cargo zigbuild
+            glibc: '2.35'
           - os: macos-15
             target: universal-apple-darwin
             archive: tar.gz
@@ -127,12 +131,6 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
-      - name: Install Linux ARM64 linker
-        if: ${{ matrix.target == 'aarch64-unknown-linux-gnu' }}
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-
       - name: Install Zig
         if: ${{ matrix.build_cmd == 'cargo zigbuild' }}
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -149,9 +147,9 @@ jobs:
       - name: Build binaries
         if: ${{ matrix.target != 'universal-apple-darwin' }}
         env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
           CARGO_SUBCOMMAND: ${{ matrix.build_cmd == 'cargo zigbuild' && 'zigbuild' || 'build' }}
-          TARGET: ${{ matrix.target }}
+          # cargo-zigbuild links against the glibc version after the dot, whatever the runner has.
+          TARGET: ${{ matrix.glibc && format('{0}.{1}', matrix.target, matrix.glibc) || matrix.target }}
         run: cargo "$CARGO_SUBCOMMAND" --release --locked --target "$TARGET" --bin ahe-ics --bin ahe-ics-shared
 
       - name: Build universal macOS binaries
