@@ -74,12 +74,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             archive: tar.gz
             build_cmd: cargo zigbuild
             glibc: '2.35'
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: aarch64-unknown-linux-gnu
             archive: tar.gz
             build_cmd: cargo zigbuild
@@ -96,19 +96,19 @@ jobs:
           - os: windows-11-arm
             target: aarch64-pc-windows-msvc
             archive: zip
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-musl
             archive: tar.gz
             build_cmd: cargo zigbuild
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: aarch64-unknown-linux-musl
             archive: tar.gz
             build_cmd: cargo zigbuild
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: armv7-unknown-linux-gnueabihf
             archive: tar.gz
             build_cmd: cargo zigbuild
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: i686-unknown-linux-gnu
             archive: tar.gz
             build_cmd: cargo zigbuild
