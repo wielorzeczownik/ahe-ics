@@ -11,10 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
-  ACTIONLINT_VERSION: 1.7.12
   # renovate: datasource=npm depName=prettier
   PRETTIER_VERSION: 3.10.2
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   checks:
@@ -23,7 +25,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: read # paths-filter lists the files of the PR
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       docker: ${{ steps.filter.outputs.docker }}
@@ -114,10 +116,7 @@ jobs:
 
       - name: Lint workflows
         if: ${{ !cancelled() && steps.filter.outputs.workflows == 'true' }}
-        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
-        with:
-          version: ${{ env.ACTIONLINT_VERSION }}
-          shellcheck: true
+        uses: jdx/jactionlint@a802612e0846e690cda57bfdd3113b53cf4683a2 # v2.7.2
 
       - name: Format check
         if: ${{ !cancelled() && steps.filter.outputs.format == 'true' }}
@@ -144,7 +143,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -165,9 +166,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          components: clippy, rustfmt
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --component clippy,rustfmt
+          rustup default stable
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
