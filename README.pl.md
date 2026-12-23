@@ -31,9 +31,9 @@ curl -fsSL -o .env https://raw.githubusercontent.com/wielorzeczownik/ahe-ics/mai
 docker run --rm -p 8080:8080 --env-file .env wielorzeczownik/ahe-ics:latest
 ```
 
-Dla Docker Compose pobierz też [docker-compose.example.yml](docker-compose.example.yml) i uruchom `docker compose up -d`.
+Dla Docker Compose pobierz też [compose.example.yaml](compose.example.yaml) i uruchom `docker compose up -d`.
 
-Dla wariantu współdzielonego użyj [.env.shared.example](.env.shared.example) (ustaw tam `AHE_LINK_KEY` i `AHE_CAL_TOKEN`), obrazu `:shared` i [docker-compose.shared.example.yml](docker-compose.shared.example.yml).
+Dla wariantu współdzielonego użyj [.env.shared.example](.env.shared.example) (ustaw tam `AHE_LINK_KEY` i `AHE_CAL_TOKEN`), obrazu `:shared` i [compose.shared.example.yaml](compose.shared.example.yaml).
 
 ### Binarki
 
