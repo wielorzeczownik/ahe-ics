@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.7](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.6...v2.0.7) (2026-12-23)
+
+
+### Fixed
+
+* **deps:** lock file maintenance ([#317](https://github.com/wielorzeczownik/ahe-ics/issues/317)) ([d5d387d](https://github.com/wielorzeczownik/ahe-ics/commit/d5d387d5d688dbb009820825c19a8ea666045286))
+* **deps:** update debian:trixie-slim docker digest to faa19aa ([#314](https://github.com/wielorzeczownik/ahe-ics/issues/314)) ([ab5d840](https://github.com/wielorzeczownik/ahe-ics/commit/ab5d840720256801f16cd0ff2c7fde7836406da7))
+* **deps:** update tokio-tracing monorepo ([#315](https://github.com/wielorzeczownik/ahe-ics/issues/315)) ([e474c14](https://github.com/wielorzeczownik/ahe-ics/commit/e474c14de743a2170dfa2254fa291e5d35894c08))
+
 ## [2.0.6](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.5...v2.0.6) (2026-12-17)
 
 
