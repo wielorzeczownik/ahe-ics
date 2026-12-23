@@ -22,7 +22,7 @@ coverage/
 /.cargo/
 
 # Docker local overrides
-docker-compose.yml
+compose.yaml
 
 # Docker release build context (staged from build-artifacts)
 /docker-context/
