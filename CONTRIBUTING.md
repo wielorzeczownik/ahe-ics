@@ -13,7 +13,16 @@ cargo run --bin ahe-ics
 
 For the shared variant, copy `.env.shared.example` instead and run `cargo run --bin ahe-ics-shared`.
 
-`Dockerfile` and `Dockerfile.alpine` build from source and are what pull requests build in CI. They build `ahe-ics` by default, pass `--build-arg BIN=ahe-ics-shared` for the other one. The `*.release` Dockerfiles only package binaries that the release workflow has already built.
+`Dockerfile` and `Dockerfile.alpine` don't compile anything. They package a Linux binary that is already built, the same way the release does. To build an image locally, build the binary first and put it in `docker-context/<platform>/`:
+
+```bash
+cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.35 --bin ahe-ics
+mkdir -p docker-context/linux/amd64
+cp target/x86_64-unknown-linux-gnu/release/ahe-ics docker-context/linux/amd64/
+docker build --platform linux/amd64 -t ahe-ics .
+```
+
+For the shared variant, build `ahe-ics-shared` and pass `--build-arg BIN=ahe-ics-shared`. For `Dockerfile.alpine`, use the `x86_64-unknown-linux-musl` target.
 
 ## Checks
 
@@ -24,7 +33,7 @@ cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 
-hadolint Dockerfile Dockerfile.alpine Dockerfile.release Dockerfile.alpine.release
+hadolint Dockerfile Dockerfile.alpine
 shfmt --diff scripts/
 shellcheck scripts/*.sh
 jactionlint

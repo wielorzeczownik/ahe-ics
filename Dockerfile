@@ -1,14 +1,7 @@
-FROM rust:1.100-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS builder
-ARG BIN=ahe-ics
-WORKDIR /app
-
-COPY Cargo.toml Cargo.lock build.rs ./
-COPY src ./src
-RUN cargo build --release --locked --bin "${BIN}"
-
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 ARG BIN=ahe-ics
+ARG TARGETPLATFORM
 ARG IMAGE_TITLE="ahe-ics"
 ARG IMAGE_DESCRIPTION="Self-hosted AHE Łódź class schedule exporter to iCalendar (ICS)"
 
@@ -28,7 +21,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=builder /app/target/release/${BIN} /usr/local/bin/${BIN}
+COPY docker-context/${TARGETPLATFORM}/${BIN} /usr/local/bin/${BIN}
 RUN ln -s "/usr/local/bin/${BIN}" /usr/local/bin/app
 
 # The service only needs to bind 8080 and read its own binary.
