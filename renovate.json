@@ -12,11 +12,6 @@
   ],
   "packageRules": [
     {
-      "matchManagers": ["dockerfile"],
-      "matchPackageNames": ["rust"],
-      "groupName": "rust base image"
-    },
-    {
       "matchManagers": ["custom.regex"],
       "matchFileNames": ["README.md", "README.pl.md"],
       "semanticCommitType": "docs"
