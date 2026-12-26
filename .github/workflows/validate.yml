@@ -13,8 +13,6 @@ concurrency:
 env:
   # renovate: datasource=npm depName=prettier
   PRETTIER_VERSION: 3.10.3
-  # renovate: datasource=pypi depName=ziglang
-  ZIG_VERSION: 0.17.1
 
 defaults:
   run:
@@ -216,19 +214,8 @@ jobs:
         with:
           key: ${{ matrix.variant }}
 
-      - name: Install Zig
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: ${{ env.ZIG_VERSION }}
-          use-cache: false
-
-      - name: Install cargo-zigbuild
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-zigbuild
-
       - name: Build binary
-        run: cargo zigbuild --release --locked --target "$TARGET" --bin "$BIN_NAME"
+        run: cargo build --release --locked --target "$TARGET" --bin "$BIN_NAME"
 
       - name: Stage binary into build context
         env:
