@@ -16,7 +16,7 @@ For the shared variant, copy `.env.shared.example` instead and run `cargo run --
 `Dockerfile` and `Dockerfile.alpine` don't compile anything. They package a Linux binary that is already built, the same way the release does. To build an image locally, build the binary first and put it in `docker-context/<platform>/`:
 
 ```bash
-cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.35 --bin ahe-ics
+cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu --bin ahe-ics
 mkdir -p docker-context/linux/amd64
 cp target/x86_64-unknown-linux-gnu/release/ahe-ics docker-context/linux/amd64/
 docker build --platform linux/amd64 -t ahe-ics .
