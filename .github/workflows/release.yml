@@ -286,7 +286,7 @@ jobs:
       matrix:
         include:
           - variant: debian
-            dockerfile: Dockerfile.release
+            dockerfile: Dockerfile
             bin_name: ahe-ics
             libc: gnu
             image_name: ahe-ics
@@ -296,7 +296,7 @@ jobs:
             title: 'ahe-ics'
             description: 'Self-hosted AHE Łódź class schedule exporter to iCalendar (ICS)'
           - variant: alpine
-            dockerfile: Dockerfile.alpine.release
+            dockerfile: Dockerfile.alpine
             bin_name: ahe-ics
             libc: musl
             image_name: ahe-ics
@@ -306,7 +306,7 @@ jobs:
             title: 'ahe-ics'
             description: 'Self-hosted AHE Łódź class schedule exporter to iCalendar (ICS)'
           - variant: shared-debian
-            dockerfile: Dockerfile.release
+            dockerfile: Dockerfile
             bin_name: ahe-ics-shared
             libc: gnu
             image_name: ahe-ics
@@ -316,7 +316,7 @@ jobs:
             title: 'ahe-ics-shared'
             description: 'Self-hosted AHE Łódź class schedule exporter to iCalendar (ICS), shared variant with encrypted per-user links'
           - variant: shared-alpine
-            dockerfile: Dockerfile.alpine.release
+            dockerfile: Dockerfile.alpine
             bin_name: ahe-ics-shared
             libc: musl
             image_name: ahe-ics

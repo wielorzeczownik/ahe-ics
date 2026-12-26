@@ -53,12 +53,12 @@ jobs:
             dockerfiles:
               - '.github/workflows/validate.yml'
               - '.hadolint.yaml'
-              - 'Dockerfile.release'
-              - 'Dockerfile.alpine.release'
+              - 'Dockerfile'
+              - 'Dockerfile.alpine'
             docker:
               - *rust
-              - 'Dockerfile.release'
-              - 'Dockerfile.alpine.release'
+              - 'Dockerfile'
+              - 'Dockerfile.alpine'
               - '.dockerignore'
               - 'scripts/stage-docker-binaries.sh'
               - 'scripts/smoke-test-image.sh'
@@ -79,17 +79,17 @@ jobs:
               - '**/*.yml'
               - '**/*.yaml'
 
-      - name: Lint Dockerfile.release
+      - name: Lint Dockerfile
         if: ${{ !cancelled() && steps.filter.outputs.dockerfiles == 'true' }}
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
-          dockerfile: Dockerfile.release
+          dockerfile: Dockerfile
 
-      - name: Lint Dockerfile.alpine.release
+      - name: Lint Dockerfile.alpine
         if: ${{ !cancelled() && steps.filter.outputs.dockerfiles == 'true' }}
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
-          dockerfile: Dockerfile.alpine.release
+          dockerfile: Dockerfile.alpine
 
       - name: Install shfmt and shellcheck
         if: ${{ !cancelled() && steps.filter.outputs.shell == 'true' }}
@@ -181,23 +181,23 @@ jobs:
       matrix:
         include:
           - variant: debian
-            dockerfile: Dockerfile.release
+            dockerfile: Dockerfile
             bin_name: ahe-ics
             libc: gnu
             # Same glibc floor as the release build
             zig_target: x86_64-unknown-linux-gnu.2.35
           - variant: shared-debian
-            dockerfile: Dockerfile.release
+            dockerfile: Dockerfile
             bin_name: ahe-ics-shared
             libc: gnu
             zig_target: x86_64-unknown-linux-gnu.2.35
           - variant: alpine
-            dockerfile: Dockerfile.alpine.release
+            dockerfile: Dockerfile.alpine
             bin_name: ahe-ics
             libc: musl
             zig_target: x86_64-unknown-linux-musl
           - variant: shared-alpine
-            dockerfile: Dockerfile.alpine.release
+            dockerfile: Dockerfile.alpine
             bin_name: ahe-ics-shared
             libc: musl
             zig_target: x86_64-unknown-linux-musl
