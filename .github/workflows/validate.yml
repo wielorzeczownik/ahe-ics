@@ -184,23 +184,18 @@ jobs:
             dockerfile: Dockerfile
             bin_name: ahe-ics
             libc: gnu
-            # Same glibc floor as the release build
-            zig_target: x86_64-unknown-linux-gnu.2.35
           - variant: shared-debian
             dockerfile: Dockerfile
             bin_name: ahe-ics-shared
             libc: gnu
-            zig_target: x86_64-unknown-linux-gnu.2.35
           - variant: alpine
             dockerfile: Dockerfile.alpine
             bin_name: ahe-ics
             libc: musl
-            zig_target: x86_64-unknown-linux-musl
           - variant: shared-alpine
             dockerfile: Dockerfile.alpine
             bin_name: ahe-ics-shared
             libc: musl
-            zig_target: x86_64-unknown-linux-musl
     env:
       BIN_NAME: ${{ matrix.bin_name }}
       LIBC: ${{ matrix.libc }}
@@ -233,9 +228,7 @@ jobs:
           tool: cargo-zigbuild
 
       - name: Build binary
-        env:
-          ZIG_TARGET: ${{ matrix.zig_target }}
-        run: cargo zigbuild --release --locked --target "$ZIG_TARGET" --bin "$BIN_NAME"
+        run: cargo zigbuild --release --locked --target "$TARGET" --bin "$BIN_NAME"
 
       - name: Stage binary into build context
         env:
