@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.8](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.7...v2.0.8) (2026-12-29)
+
+
+### Fixed
+
+* **deps:** lock file maintenance ([#333](https://github.com/wielorzeczownik/ahe-ics/issues/333)) ([f7560b9](https://github.com/wielorzeczownik/ahe-ics/commit/f7560b9c97f26bad820c30fc5588ba815e987032))
+* **deps:** update rust crate icalendar to 0.17.18 ([#329](https://github.com/wielorzeczownik/ahe-ics/issues/329)) ([c5a3f2d](https://github.com/wielorzeczownik/ahe-ics/commit/c5a3f2dcd038ffa07960916a6cfa4b2c644f8edb))
+* **deps:** update rust crate tokio to 1.55.0 ([#330](https://github.com/wielorzeczownik/ahe-ics/issues/330)) ([d3cd4af](https://github.com/wielorzeczownik/ahe-ics/commit/d3cd4aff4d314aa9d75a376abe9c58a563b43cec))
+
 ## [2.0.7](https://github.com/wielorzeczownik/ahe-ics/compare/v2.0.6...v2.0.7) (2026-12-26)
 
 
